@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Settings2, Keyboard, Monitor } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
+import { MANGADEX_LANGUAGE_FILTERS } from '../utils/helpers'
 
 const HOTKEYS = [
   { key: 'hotkey_next_page', label: 'Próxima página', default: 'ArrowRight' },
@@ -15,6 +16,22 @@ export default function Settings() {
   const { settings, updateSetting, showToast, readMode, setReadMode, pageView, setPageView } = useAppStore()
   const [hotkeys, setHotkeys] = useState<Record<string, string>>({})
   const [recordingKey, setRecordingKey] = useState<string | null>(null)
+  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
+
+  useEffect(() => {
+    let active = true
+    window.milodex.mangadex
+      .getTrending()
+      .then(() => {
+        if (active) setApiStatus('online')
+      })
+      .catch(() => {
+        if (active) setApiStatus('offline')
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     const hk: Record<string, string> = {}
@@ -100,11 +117,11 @@ export default function Settings() {
             value={settings.mangadex_language || 'pt-br'}
             onChange={(e) => updateSetting('mangadex_language', e.target.value)}
           >
-            <option value="all">Todos os idiomas</option>
-            <option value="pt-br">Português (BR)</option>
-            <option value="en">English</option>
-            <option value="es">Español</option>
-            <option value="ja">日本語</option>
+            {MANGADEX_LANGUAGE_FILTERS.map((lang) => (
+              <option key={lang.value} value={lang.value}>
+                {lang.label}
+              </option>
+            ))}
           </select>
         </SettingRow>
         <SettingRow label="Cor de fundo do leitor" description="Cor exibida atrás das páginas">
@@ -156,13 +173,15 @@ export default function Settings() {
       {/* About */}
       <Section title="Sobre o MiloDex" icon={<Settings2 size={18} />}>
         <SettingRow label="Versão" description="MiloDex Desktop">
-          <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))', fontFamily: 'monospace' }}>v1.0.1</span>
+          <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))', fontFamily: 'monospace' }}>v1.0.2</span>
         </SettingRow>
         <SettingRow label="Banco de dados" description="Localização do arquivo SQLite">
-          <span style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>%APPDATA%/MiloDex/miodex.db</span>
+          <span style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>%APPDATA%/miodex/miodex.db</span>
         </SettingRow>
         <SettingRow label="API" description="Integração com MangaDex">
-          <span className="badge badge-reading">Online</span>
+          {apiStatus === 'checking' && <span className="badge badge-planned">Verificando...</span>}
+          {apiStatus === 'online' && <span className="badge badge-reading">Online</span>}
+          {apiStatus === 'offline' && <span className="badge badge-dropped">Offline</span>}
         </SettingRow>
       </Section>
     </div>

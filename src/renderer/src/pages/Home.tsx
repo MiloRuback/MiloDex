@@ -5,6 +5,7 @@ import { TrendingUp, BookOpen, ChevronRight } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import type { MangaDexManga } from '../types/global'
 import { getMangaCover, getMangaTitle } from '../utils/helpers'
+import MangaCover from '../components/MangaCover'
 
 export default function Home() {
   const navigate = useNavigate()
@@ -67,21 +68,11 @@ export default function Home() {
                   className="continue-card"
                   onClick={() => navigate(`/reader/${h.manga_id}`)}
                 >
-                  {lib.cover_url || lib.cover_local ? (
-                    <img
-                      src={lib.cover_url || lib.cover_local}
-                      alt={lib.title}
-                      style={{ width: '100%', aspectRatio: '2/3', objectFit: 'cover', display: 'block' }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: '100%', aspectRatio: '2/3',
-                        background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32
-                      }}
-                    >📚</div>
-                  )}
+                  <MangaCover
+                    src={lib.cover_url || lib.cover_local}
+                    alt={lib.title}
+                    className="manga-card-cover"
+                  />
                   <div style={{
                     position: 'absolute', bottom: 0, left: 0, right: 0,
                     background: 'linear-gradient(to top, rgba(0,0,0,0.95) 0%, transparent 100%)',
@@ -148,21 +139,17 @@ export default function Home() {
               <motion.div
                 key={manga.id}
                 className="manga-card"
+                title={getMangaTitle(manga)}
                 whileHover={{ y: -4, scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 transition={{ duration: 0.2 }}
                 onClick={() => navigate(`/search?manga=${manga.id}`)}
                 style={{ cursor: 'pointer' }}
               >
-                <img
+                <MangaCover
                   src={getMangaCover(manga)}
                   alt={getMangaTitle(manga)}
                   className="manga-card-cover"
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none'
-                  }}
                 />
                 <div className="manga-card-overlay">
                   <p className="manga-card-title">{getMangaTitle(manga)}</p>

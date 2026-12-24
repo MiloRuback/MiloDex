@@ -27,8 +27,11 @@ import { parseDOCX } from '../parsers/docx'
 
 const MANGADEX_API = 'https://api.mangadex.org'
 const MANGADEX_FEED_LIMIT = 500
-const MANGADEX_HEADERS = {
-  'User-Agent': `MiloDex/${app.getVersion() || '1.0.1'} (https://github.com/MiloRuback/MiloDex)`
+
+function getMangaDexHeaders(): Record<string, string> {
+  return {
+    'User-Agent': `MiloDex/${app.getVersion() || '1.0.2'} (https://github.com/MiloRuback/MiloDex)`
+  }
 }
 
 function shouldFilterLanguage(lang?: string): boolean {
@@ -57,7 +60,7 @@ async function mangadexGet<T = any>(endpoint: string, params: Record<string, any
   const url = buildMangaDexUrl(endpoint, params)
   const response = await axios.get<T>(url, {
     timeout,
-    headers: MANGADEX_HEADERS
+    headers: getMangaDexHeaders()
   })
   return response.data
 }
@@ -323,7 +326,7 @@ export function registerAllHandlers(): void {
         responseType: 'arraybuffer',
         timeout: 30000,
         headers: {
-          ...MANGADEX_HEADERS,
+          ...getMangaDexHeaders(),
           Referer: 'https://mangadex.org/'
         }
       })
@@ -375,7 +378,7 @@ export function registerAllHandlers(): void {
             responseType: 'arraybuffer',
             timeout: 30000,
             headers: {
-              ...MANGADEX_HEADERS,
+              ...getMangaDexHeaders(),
               Referer: 'https://mangadex.org/'
             }
           })

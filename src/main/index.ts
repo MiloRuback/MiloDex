@@ -1,8 +1,29 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, session } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { initDatabase } from './db/database'
 import { registerAllHandlers } from './ipc/handlers'
+
+function configureMangaDexHeaders(): void {
+  const appUserAgent = `MiloDex/${app.getVersion() || '1.0.2'} (https://github.com/MiloRuback/MiloDex)`
+
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    {
+      urls: [
+        'https://uploads.mangadex.org/*',
+        'https://api.mangadex.org/*',
+        'https://mangadex.network/*',
+        'https://*.mangadex.network/*'
+      ]
+    },
+    (details, callback) => {
+      const requestHeaders = { ...details.requestHeaders }
+      requestHeaders['User-Agent'] = appUserAgent
+      requestHeaders['Referer'] = 'https://mangadex.org/'
+      callback({ requestHeaders })
+    }
+  )
+}
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -61,6 +82,9 @@ app.whenReady().then(async () => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
+  // Ensure renderer requests to MangaDex identify as the MiloDex desktop app
+  configureMangaDexHeaders()
 
   // Initialize database
   await initDatabase()

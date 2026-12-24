@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { Play } from 'lucide-react'
 import type { LibraryEntry, HistoryEntry } from '../types/global'
 import { STATUS_LABELS, STATUS_CLASSES, calcProgress } from '../utils/helpers'
+import MangaCover from './MangaCover'
 
 interface MangaCardProps {
   manga: LibraryEntry
@@ -34,35 +35,13 @@ export default function MangaCard({ manga, history, showStatus = true, onClick }
     <motion.div
       className="manga-card"
       onClick={handleClick}
+      title={manga.title}
       whileHover={{ y: -4, scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
     >
       {/* Cover */}
-      {coverSrc ? (
-        <img
-          src={coverSrc}
-          alt={manga.title}
-          className="manga-card-cover"
-          loading="lazy"
-          onError={(e) => {
-            const t = e.target as HTMLImageElement
-            t.style.display = 'none'
-          }}
-        />
-      ) : (
-        <div
-          className="manga-card-cover"
-          style={{
-            background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}
-        >
-          <span style={{ fontSize: 36, opacity: 0.4 }}>📚</span>
-        </div>
-      )}
+      <MangaCover src={coverSrc} alt={manga.title} className="manga-card-cover" />
 
       {/* Overlay */}
       <div className="manga-card-overlay">

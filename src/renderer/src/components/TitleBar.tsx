@@ -24,16 +24,19 @@ export default function TitleBar() {
           className="titlebar-btn minimize"
           onClick={() => window.milodex.window.minimize()}
           title="Minimizar"
+          aria-label="Minimizar"
         />
         <button
           className="titlebar-btn maximize"
           onClick={() => window.milodex.window.maximize()}
           title="Maximizar"
+          aria-label="Maximizar"
         />
         <button
           className="titlebar-btn close"
           onClick={() => window.milodex.window.close()}
           title="Fechar"
+          aria-label="Fechar"
         />
       </div>
     </div>

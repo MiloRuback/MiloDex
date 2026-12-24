@@ -601,7 +601,7 @@ export default function Reader() {
 
   if (loading) {
     return (
-      <div style={{ background: '#000', width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+      <div style={{ background: settings.reader_bg || '#000', width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
         <div style={{ width: 48, height: 48, border: '3px solid rgba(167,139,250,0.3)', borderTopColor: '#a78bfa', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
         <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14 }}>Carregando...</p>
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -611,10 +611,13 @@ export default function Reader() {
 
   if (error) {
     return (
-      <div style={{ background: '#000', width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, color: '#fff' }}>
+      <div style={{ background: settings.reader_bg || '#000', width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, color: '#fff' }}>
         <p style={{ fontWeight: 700, fontSize: 18 }}>Erro ao carregar</p>
         <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, maxWidth: 420, textAlign: 'center' }}>{error}</p>
-        <button className="btn btn-secondary" onClick={() => navigate(-1)}>Voltar</button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button className="btn btn-primary" onClick={() => void loadManga()}>Tentar novamente</button>
+          <button className="btn btn-secondary" onClick={() => navigate(-1)}>Voltar</button>
+        </div>
       </div>
     )
   }

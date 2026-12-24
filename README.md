@@ -19,10 +19,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MiloRuback/MiloDex/releases/latest/download/MiloDex-Setup-1.0.1.exe">
+  <a href="https://github.com/MiloRuback/MiloDex/releases/latest/download/MiloDex-Setup-1.0.2.exe">
     <img alt="Download Windows" src="https://img.shields.io/badge/Windows-Download-0078D4?style=for-the-badge&logo=windows&logoColor=white" />
   </a>
-  <a href="https://github.com/MiloRuback/MiloDex/releases/latest/download/MiloDex-Android-1.0.1-debug.apk">
+  <a href="https://github.com/MiloRuback/MiloDex/releases/latest/download/MiloDex-Android-1.0.2-debug.apk">
     <img alt="Download Android" src="https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" />
   </a>
 </p>
@@ -39,8 +39,8 @@ Os botoes acima apontam para os arquivos da ultima release publicada no GitHub.
 
 | Plataforma | Arquivo da release | Observacao |
 | --- | --- | --- |
-| Windows | `MiloDex-Setup-1.0.1.exe` | Instalador NSIS x64 |
-| Android | `MiloDex-Android-1.0.1-debug.apk` | APK instalavel por sideload |
+| Windows | `MiloDex-Setup-1.0.2.exe` | Instalador NSIS x64 |
+| Android | `MiloDex-Android-1.0.2-debug.apk` | APK instalavel por sideload |
 
 > O APK atual e assinado com chave debug. Em celulares Samsung/Android, pode ser necessario permitir instalacao de apps de fonte externa.
 
@@ -102,7 +102,7 @@ O APK local e copiado para:
 
 ```text
 dist/android/MiloDex-debug.apk
-dist/android/MiloDex-Android-1.0.1-debug.apk
+dist/android/MiloDex-Android-1.0.2-debug.apk
 ```
 
 ## Publicar uma release
@@ -110,7 +110,7 @@ dist/android/MiloDex-Android-1.0.1-debug.apk
 O repositorio inclui um workflow em `.github/workflows/release.yml`. Para publicar instaladores no GitHub:
 
 ```bash
-git tag v1.0.1
+git tag v1.0.2
 git push origin main --tags
 ```
 

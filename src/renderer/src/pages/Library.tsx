@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { Grid, List, Trash2, MoreVertical } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import MangaCard from '../components/MangaCard'
+import MangaCover from '../components/MangaCover'
 import { STATUS_LABELS } from '../utils/helpers'
 
 const STATUSES = ['all', 'reading', 'completed', 'planned', 'paused', 'dropped']
@@ -109,8 +110,16 @@ export default function Library() {
               <button
                 onClick={(e) => {
                   e.stopPropagation()
-                  setContextMenu({ id: manga.id, x: e.clientX, y: e.clientY })
+                  const menuW = 200
+                  const menuH = 270
+                  setContextMenu({
+                    id: manga.id,
+                    x: Math.min(e.clientX, window.innerWidth - menuW),
+                    y: Math.min(e.clientY, window.innerHeight - menuH)
+                  })
                 }}
+                aria-label="Opções do item"
+                title="Opções"
                 style={{
                   position: 'absolute', top: 8, right: 8, zIndex: 10,
                   background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.1)',
@@ -138,15 +147,13 @@ export default function Library() {
                 onClick={() => navigate(`/reader/${manga.id}`)}
                 whileHover={{ x: 2 }}
               >
-                {(manga.cover_url || manga.cover_local) ? (
-                  <img
-                    src={manga.cover_url || manga.cover_local}
-                    alt={manga.title}
-                    style={{ width: 40, height: 56, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }}
-                  />
-                ) : (
-                  <div style={{ width: 40, height: 56, background: '#1e1b4b', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>📚</div>
-                )}
+                <MangaCover
+                  src={manga.cover_url || manga.cover_local}
+                  alt={manga.title}
+                  className="manga-card-cover"
+                  iconSize={16}
+                  style={{ width: 40, height: 56, borderRadius: 6, flexShrink: 0 }}
+                />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 3 }}>{manga.title}</p>
                   <p style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>
@@ -160,8 +167,16 @@ export default function Library() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
-                    setContextMenu({ id: manga.id, x: e.clientX, y: e.clientY })
+                    const menuW = 200
+                    const menuH = 270
+                    setContextMenu({
+                      id: manga.id,
+                      x: Math.min(e.clientX, window.innerWidth - menuW),
+                      y: Math.min(e.clientY, window.innerHeight - menuH)
+                    })
                   }}
+                  aria-label="Opções do item"
+                  title="Opções"
                   style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', padding: 4 }}
                 >
                   <MoreVertical size={16} />
