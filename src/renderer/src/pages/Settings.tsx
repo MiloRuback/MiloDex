@@ -173,7 +173,7 @@ export default function Settings() {
       {/* About */}
       <Section title="Sobre o MiloDex" icon={<Settings2 size={18} />}>
         <SettingRow label="Versão" description="MiloDex Desktop">
-          <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))', fontFamily: 'monospace' }}>v1.0.2</span>
+          <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))', fontFamily: 'monospace' }}>v1.0.3</span>
         </SettingRow>
         <SettingRow label="Banco de dados" description="Localização do arquivo SQLite">
           <span style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>%APPDATA%/miodex/miodex.db</span>

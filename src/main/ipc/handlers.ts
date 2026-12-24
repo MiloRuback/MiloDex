@@ -322,16 +322,29 @@ export function registerAllHandlers(): void {
   ipcMain.handle('mangadex:getImageDataUrl', async (_e, imageUrl: string) => {
     try {
       assertMangaDexImageUrl(imageUrl)
-      const imageRes = await axios.get(imageUrl, {
-        responseType: 'arraybuffer',
-        timeout: 30000,
-        headers: {
-          ...getMangaDexHeaders(),
-          Referer: 'https://mangadex.org/'
+      let lastError: any
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const imageRes = await axios.get(imageUrl, {
+            responseType: 'arraybuffer',
+            timeout: 25000,
+            headers: {
+              ...getMangaDexHeaders(),
+              Referer: 'https://mangadex.org/'
+            }
+          })
+          const contentType = imageRes.headers['content-type'] || 'image/jpeg'
+          return `data:${contentType};base64,${Buffer.from(imageRes.data).toString('base64')}`
+        } catch (err: any) {
+          lastError = err
+          const status = err?.response?.status
+          if (status && status < 500 && status !== 429 && status !== 403) break
+          if (attempt < 2) {
+            await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)))
+          }
         }
-      })
-      const contentType = imageRes.headers['content-type'] || 'image/jpeg'
-      return `data:${contentType};base64,${Buffer.from(imageRes.data).toString('base64')}`
+      }
+      throw lastError
     } catch (err: any) {
       throw new Error(formatAxiosError(err, 'Erro ao recuperar imagem do MangaDex'))
     }

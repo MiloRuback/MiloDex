@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 
 interface MangaCoverProps {
@@ -10,7 +10,7 @@ interface MangaCoverProps {
   iconSize?: number
 }
 
-// In-memory cache of IPC fallback data URLs so we never refetch the same broken cover twice
+// In-memory cache of IPC/native fallback data URLs so we never refetch the same cover twice
 const fallbackCache = new Map<string, string>()
 
 function isMangaDexUrl(url: string): boolean {
@@ -32,41 +32,111 @@ export default function MangaCover({
   alt,
   className = 'manga-card-cover',
   style,
-  eager = false,
+  eager = true,
   iconSize = 28
 }: MangaCoverProps) {
-  const initialSrc = src && fallbackCache.has(src) ? fallbackCache.get(src)! : src || ''
+  const isMobileMangaDex = Boolean(src && window.milodex?.platform === 'mobile' && isMangaDexUrl(src))
+  const cached = src ? fallbackCache.get(src) : undefined
+  const initialSrc = cached || (isMobileMangaDex ? '' : src || '')
+
   const [resolvedSrc, setResolvedSrc] = useState(initialSrc)
-  const [loaded, setLoaded] = useState(false)
-  const [failed, setFailed] = useState(!initialSrc)
-  const [triedProxy, setTriedProxy] = useState(false)
+  const [loaded, setLoaded] = useState(Boolean(cached))
+  const [failed, setFailed] = useState(!src)
+  const [triedProxy, setTriedProxy] = useState(Boolean(cached))
+  const imgRef = useRef<HTMLImageElement>(null)
+  const mountedRef = useRef(true)
 
   useEffect(() => {
-    const cached = src ? fallbackCache.get(src) : undefined
-    const nextSrc = cached || src || ''
-    setResolvedSrc(nextSrc)
-    setLoaded(false)
-    setFailed(!nextSrc)
-    setTriedProxy(Boolean(cached))
-  }, [src])
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
-  const handleError = async () => {
-    if (
-      resolvedSrc &&
-      !triedProxy &&
-      !resolvedSrc.startsWith('data:') &&
-      isMangaDexUrl(resolvedSrc) &&
-      window.milodex?.platform !== 'mobile'
-    ) {
-      setTriedProxy(true)
-      try {
-        const dataUrl = await window.milodex.mangadex.getImageDataUrl(resolvedSrc)
-        if (src) fallbackCache.set(src, dataUrl)
-        setResolvedSrc(dataUrl)
-        return
-      } catch {
-        // Fall through to visual placeholder
+  const fetchViaBridge = useCallback(async (targetUrl: string) => {
+    if (!targetUrl || targetUrl.startsWith('data:') || !isMangaDexUrl(targetUrl)) {
+      if (mountedRef.current) {
+        setFailed(true)
+        setLoaded(true)
       }
+      return
+    }
+    try {
+      const dataUrl = await window.milodex.mangadex.getImageDataUrl(targetUrl)
+      fallbackCache.set(targetUrl, dataUrl)
+      if (mountedRef.current) {
+        setResolvedSrc(dataUrl)
+        setFailed(false)
+      }
+    } catch {
+      if (mountedRef.current) {
+        setFailed(true)
+        setLoaded(true)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!src) {
+      setResolvedSrc('')
+      setLoaded(true)
+      setFailed(true)
+      setTriedProxy(false)
+      return
+    }
+
+    const hit = fallbackCache.get(src)
+    if (hit) {
+      setResolvedSrc(hit)
+      setLoaded(true)
+      setFailed(false)
+      setTriedProxy(true)
+      return
+    }
+
+    // On Android WebView, <img> requests to MangaDex hit 403 because WebView sends its own UA.
+    // Fetch directly via native CapacitorHttp bridge to avoid wasted 403s.
+    if (window.milodex?.platform === 'mobile' && isMangaDexUrl(src)) {
+      setResolvedSrc('')
+      setLoaded(false)
+      setFailed(false)
+      setTriedProxy(true)
+      void fetchViaBridge(src)
+      return
+    }
+
+    setResolvedSrc(src)
+    setLoaded(false)
+    setFailed(false)
+    setTriedProxy(false)
+  }, [src, fetchViaBridge])
+
+  // Check if image was already synchronously decoded from cache
+  useEffect(() => {
+    const img = imgRef.current
+    if (img && img.complete) {
+      if (img.naturalWidth > 0) {
+        setLoaded(true)
+      }
+    }
+  }, [resolvedSrc])
+
+  // Safety timeout: if an image stalls without firing onLoad/onError, fall back to bridge
+  useEffect(() => {
+    if (loaded || failed || !resolvedSrc || triedProxy) return
+    const timer = window.setTimeout(() => {
+      if (!mountedRef.current) return
+      setTriedProxy(true)
+      void fetchViaBridge(resolvedSrc)
+    }, 6000)
+    return () => window.clearTimeout(timer)
+  }, [loaded, failed, resolvedSrc, triedProxy, fetchViaBridge])
+
+  const handleError = () => {
+    if (!triedProxy && resolvedSrc) {
+      setTriedProxy(true)
+      void fetchViaBridge(resolvedSrc)
+      return
     }
     setFailed(true)
     setLoaded(true)
@@ -93,11 +163,14 @@ export default function MangaCover({
       )}
 
       {failed || !resolvedSrc ? (
-        <div className="manga-card-fallback" aria-label={alt}>
-          <BookOpen size={iconSize} strokeWidth={1.6} />
-        </div>
+        failed ? (
+          <div className="manga-card-fallback" aria-label={alt}>
+            <BookOpen size={iconSize} strokeWidth={1.6} />
+          </div>
+        ) : null
       ) : (
         <img
+          ref={imgRef}
           src={resolvedSrc}
           alt={alt}
           loading={eager ? 'eager' : 'lazy'}
@@ -105,9 +178,7 @@ export default function MangaCover({
           draggable={false}
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
-          onError={() => {
-            void handleError()
-          }}
+          onError={handleError}
           style={{
             width: '100%',
             height: '100%',

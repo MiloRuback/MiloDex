@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core'
 import JSZip from 'jszip'
 import type {
   Annotation,
@@ -10,6 +11,10 @@ import type {
 } from '../types/global'
 
 const MANGADEX_API = 'https://api.mangadex.org'
+const MANGADEX_HEADERS = {
+  'User-Agent': 'MiloDex/1.0.3 (https://github.com/MiloRuback/MiloDex)',
+  Referer: 'https://mangadex.org/'
+}
 const STORAGE_PREFIX = 'milodex.mobile.'
 const FILE_DB_NAME = 'milodex-mobile-files'
 const FILE_STORE_NAME = 'files'
@@ -93,11 +98,53 @@ function shouldFilterLanguage(language?: string): boolean {
   return Boolean(language && language !== 'all')
 }
 
-async function apiGet(path: string, params: URLSearchParams): Promise<any> {
-  const url = `${MANGADEX_API}${path}?${params.toString()}`
+async function apiGet(path: string, params?: URLSearchParams): Promise<any> {
+  const qs = params ? params.toString() : ''
+  const url = qs ? `${MANGADEX_API}${path}?${qs}` : `${MANGADEX_API}${path}`
+
+  if (Capacitor.isNativePlatform()) {
+    const res = await CapacitorHttp.get({
+      url,
+      headers: MANGADEX_HEADERS,
+      connectTimeout: 15000,
+      readTimeout: 15000
+    })
+    if (res.status < 200 || res.status >= 300) {
+      const detail = res.data?.errors?.[0]?.detail || res.data?.errors?.[0]?.title
+      throw new Error(detail ? `MangaDex respondeu ${res.status}: ${detail}` : `MangaDex respondeu ${res.status}`)
+    }
+    return typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+  }
+
   const response = await fetch(url)
   if (!response.ok) throw new Error(`MangaDex respondeu ${response.status}`)
   return response.json()
+}
+
+async function fetchImageAsDataUrl(url: string): Promise<string> {
+  if (Capacitor.isNativePlatform()) {
+    const res = await CapacitorHttp.get({
+      url,
+      headers: MANGADEX_HEADERS,
+      responseType: 'blob',
+      connectTimeout: 20000,
+      readTimeout: 20000
+    })
+    if (res.status < 200 || res.status >= 300) {
+      throw new Error(`Imagem respondeu ${res.status}`)
+    }
+    const data = String(res.data || '')
+    if (data.startsWith('data:')) return data
+    const contentType =
+      res.headers?.['Content-Type'] ||
+      res.headers?.['content-type'] ||
+      'image/jpeg'
+    return `data:${contentType};base64,${data}`
+  }
+
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Imagem respondeu ${response.status}`)
+  return blobToDataUrl(await response.blob())
 }
 
 function openFileDb(): Promise<IDBDatabase> {
@@ -373,9 +420,7 @@ async function installMobileMilodex(): Promise<void> {
         return apiGet(`/manga/${mangaId}/feed`, params)
       },
       getChapterImages: async (chapterId: string) => {
-        const response = await fetch(`${MANGADEX_API}/at-home/server/${chapterId}`)
-        if (!response.ok) throw new Error(`MangaDex respondeu ${response.status}`)
-        const { baseUrl, chapter } = await response.json()
+        const { baseUrl, chapter } = await apiGet(`/at-home/server/${chapterId}`)
         const data = Array.isArray(chapter?.data) ? chapter.data : []
         const saver = Array.isArray(chapter?.dataSaver) ? chapter.dataSaver : []
         if (!baseUrl || !chapter?.hash || (data.length === 0 && saver.length === 0)) {
@@ -387,9 +432,7 @@ async function installMobileMilodex(): Promise<void> {
         }
       },
       getImageDataUrl: async (url: string) => {
-        const response = await fetch(url)
-        if (!response.ok) throw new Error(`Imagem respondeu ${response.status}`)
-        return blobToDataUrl(await response.blob())
+        return fetchImageAsDataUrl(url)
       },
       getTrending: async () => {
         const params = new URLSearchParams()
@@ -410,11 +453,17 @@ async function installMobileMilodex(): Promise<void> {
           }
           const zip = new JSZip()
           for (let i = 0; i < imageUrls.length; i++) {
-            const response = await fetch(imageUrls[i])
-            if (!response.ok) throw new Error(`Falha ao baixar pagina ${i + 1} (${response.status})`)
-            const blob = await response.blob()
             const ext = fileExt(new URL(imageUrls[i]).pathname) || '.jpg'
-            zip.file(`page_${String(i + 1).padStart(3, '0')}${ext}`, blob)
+            if (Capacitor.isNativePlatform()) {
+              const dataUrl = await fetchImageAsDataUrl(imageUrls[i])
+              const base64 = dataUrl.split(',')[1] || ''
+              zip.file(`page_${String(i + 1).padStart(3, '0')}${ext}`, base64, { base64: true })
+            } else {
+              const response = await fetch(imageUrls[i])
+              if (!response.ok) throw new Error(`Falha ao baixar pagina ${i + 1} (${response.status})`)
+              const blob = await response.blob()
+              zip.file(`page_${String(i + 1).padStart(3, '0')}${ext}`, blob)
+            }
           }
           const content = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
           const safeName = `${mangaTitle} - Ch.${chapterNumber}`.replace(/[<>:"/\\|?*]/g, '_')
