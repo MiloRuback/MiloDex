@@ -11,6 +11,7 @@ export default function Home() {
   const { library, recentHistory, fetchRecentHistory } = useAppStore()
   const [trending, setTrending] = useState<MangaDexManga[]>([])
   const [trendingLoading, setTrendingLoading] = useState(true)
+  const [trendingError, setTrendingError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchRecentHistory()
@@ -20,10 +21,12 @@ export default function Home() {
   const loadTrending = async () => {
     try {
       setTrendingLoading(true)
+      setTrendingError(null)
       const res = await window.milodex.mangadex.getTrending()
       setTrending(res.data || [])
-    } catch {
+    } catch (err: any) {
       setTrending([])
+      setTrendingError(err?.message || 'Verifique sua conexão com a internet para ver os destaques.')
     } finally {
       setTrendingLoading(false)
     }
@@ -132,7 +135,9 @@ export default function Home() {
           <div className="empty-state">
             <div className="empty-state-icon">🌐</div>
             <p className="empty-state-title">Sem conexão com MangaDex</p>
-            <p className="empty-state-desc">Verifique sua conexão com a internet para ver os destaques.</p>
+            <p className="empty-state-desc">
+              {trendingError || 'Verifique sua conexão com a internet para ver os destaques.'}
+            </p>
             <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={loadTrending}>
               Tentar novamente
             </button>
@@ -154,6 +159,7 @@ export default function Home() {
                   alt={getMangaTitle(manga)}
                   className="manga-card-cover"
                   loading="lazy"
+                  referrerPolicy="no-referrer"
                   onError={(e) => {
                     (e.target as HTMLImageElement).style.display = 'none'
                   }}

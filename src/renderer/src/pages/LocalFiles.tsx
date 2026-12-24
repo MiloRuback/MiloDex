@@ -78,7 +78,9 @@ export default function LocalFiles() {
         onDrop={async (e) => {
           e.preventDefault()
           setDragging(false)
-          const paths = Array.from(e.dataTransfer.files).map((f) => f.path).filter(Boolean) as string[]
+          const paths = Array.from(e.dataTransfer.files)
+            .map((f) => (f as File & { path?: string }).path)
+            .filter(Boolean) as string[]
           for (const filePath of paths) {
             const meta = await window.milodex.files.getMetadata(filePath)
             if (!meta) continue

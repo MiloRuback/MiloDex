@@ -90,8 +90,8 @@ export default function Search() {
         else setResults((prev) => [...prev, ...(res.data || [])])
         setTotal(res.total || 0)
         setOffset(off)
-      } catch {
-        showToast({ message: 'Erro ao buscar no MangaDex. Verifique sua conexao.', type: 'error' })
+      } catch (err: any) {
+        showToast({ message: err?.message || 'Erro ao buscar no MangaDex. Verifique sua conexao.', type: 'error' })
       } finally {
         setLoading(false)
       }
@@ -338,7 +338,16 @@ export default function Search() {
                     style={{ cursor: 'pointer' }}
                     onClick={() => openMangaDetails(manga)}
                   >
-                    <img src={getMangaCover(manga)} alt={getMangaTitle(manga)} className="manga-card-cover" loading="lazy" />
+                    <img
+                      src={getMangaCover(manga)}
+                      alt={getMangaTitle(manga)}
+                      className="manga-card-cover"
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none'
+                      }}
+                    />
                     <div className="manga-card-overlay">
                       <p className="manga-card-title">{getMangaTitle(manga)}</p>
                     </div>
@@ -436,7 +445,7 @@ export default function Search() {
                     .slice(0, 8)
                     .map((t) => (
                       <span key={t.id} className="badge badge-reading" style={{ fontSize: 10 }}>
-                        {t.attributes.name.en}
+                        {t.attributes.name['pt-br'] || t.attributes.name.en || Object.values(t.attributes.name)[0] || ''}
                       </span>
                     ))}
                 </div>

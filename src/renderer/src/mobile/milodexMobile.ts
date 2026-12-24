@@ -333,14 +333,20 @@ async function installMobileMilodex(): Promise<void> {
     mangadex: {
       search: async (query: string, filters: SearchFilters) => {
         const params = new URLSearchParams()
-        params.set('title', query)
+        const trimmed = (query || '').trim()
+        if (trimmed) {
+          params.set('title', trimmed)
+          params.set('order[relevance]', 'desc')
+        } else {
+          params.set('order[followedCount]', 'desc')
+        }
         params.set('limit', String(filters.limit || 24))
         params.set('offset', String(filters.offset || 0))
         params.append('includes[]', 'cover_art')
         params.append('includes[]', 'author')
         appendArrayParam(params, 'contentRating[]', ['safe', 'suggestive', 'erotica'])
-        params.set('order[relevance]', 'desc')
         appendArrayParam(params, 'status[]', filters.status)
+        appendArrayParam(params, 'includedTags[]', filters.genres)
         appendArrayParam(params, 'publicationDemographic[]', filters.demographic)
         if (shouldFilterLanguage(filters.language)) params.append('availableTranslatedLanguage[]', filters.language!)
         return apiGet('/manga', params)
@@ -397,12 +403,17 @@ async function installMobileMilodex(): Promise<void> {
       },
       downloadChapter: async (chapterId: string, mangaTitle: string, chapterNumber: string) => {
         try {
-          const { pages } = await api.mangadex.getChapterImages(chapterId)
+          const { pages, dataSaver } = await api.mangadex.getChapterImages(chapterId)
+          const imageUrls = pages.length > 0 ? pages : dataSaver
+          if (imageUrls.length === 0) {
+            throw new Error('Este capitulo nao possui paginas hospedadas no MangaDex.')
+          }
           const zip = new JSZip()
-          for (let i = 0; i < pages.length; i++) {
-            const response = await fetch(pages[i])
+          for (let i = 0; i < imageUrls.length; i++) {
+            const response = await fetch(imageUrls[i])
+            if (!response.ok) throw new Error(`Falha ao baixar pagina ${i + 1} (${response.status})`)
             const blob = await response.blob()
-            const ext = fileExt(new URL(pages[i]).pathname) || '.jpg'
+            const ext = fileExt(new URL(imageUrls[i]).pathname) || '.jpg'
             zip.file(`page_${String(i + 1).padStart(3, '0')}${ext}`, blob)
           }
           const content = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })

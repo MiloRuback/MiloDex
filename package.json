@@ -1,6 +1,6 @@
 {
   "name": "miodex",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MiloDex - MangaDex reader for desktop and Android",
   "main": "./out/main/index.js",
   "author": "MiloDev",

@@ -81,7 +81,7 @@ export default function Reader() {
   useEffect(() => {
     if (!id) return
     void loadManga()
-  }, [id])
+  }, [id, searchParams.get('chapter')])
 
   useEffect(() => {
     if (!id || parsedType !== 'images' || pages.length === 0) return
@@ -104,6 +104,12 @@ export default function Reader() {
     if (!id) return
     setLoading(true)
     setError(null)
+    setPages([])
+    setChapters([])
+    setChapterFallbackPages({})
+    setPageErrors({})
+    setHtmlContent('')
+    setParsedType(null)
 
     try {
       const mangaData = await window.milodex.library.getById(id)
@@ -522,6 +528,7 @@ export default function Reader() {
         src={src}
         alt={`Pagina ${pageIndex + 1}`}
         draggable={false}
+        referrerPolicy="no-referrer"
         onError={() => handleImageError(pageIndex, src)}
         style={{ objectFit: 'contain', userSelect: 'none', pointerEvents: 'none', ...style }}
       />
@@ -616,7 +623,13 @@ export default function Reader() {
   const currentChapterIdx = chapters.findIndex((chapter) => chapter.id === currentChapter)
 
   return (
-    <div className="reader-container" ref={containerRef} onMouseMove={resetUiTimer} onWheel={handleWheel}>
+    <div
+      className="reader-container"
+      ref={containerRef}
+      onMouseMove={resetUiTimer}
+      onWheel={handleWheel}
+      style={{ background: settings.reader_bg || '#000000' }}
+    >
       <div className={`reader-floating-top ${uiVisible ? '' : 'reader-hidden'}`}>
         <button className="reader-btn" onClick={() => navigate(-1)}>
           <ArrowLeft size={14} />

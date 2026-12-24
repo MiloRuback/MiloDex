@@ -26,24 +26,31 @@ export const MANGADEX_LANGUAGE_FILTERS = [
 
 // Extract cover URL from MangaDex manga object
 export function getMangaCover(manga: MangaDexManga, size: '256' | '512' | 'original' = '512'): string {
-  const coverRel = manga.relationships.find((r) => r.type === 'cover_art')
-  if (!coverRel || !coverRel.attributes?.fileName) return ''
-  return `https://uploads.mangadex.org/covers/${manga.id}/${coverRel.attributes.fileName}.${size}.jpg`
+  const coverRel = manga.relationships?.find((r) => r.type === 'cover_art')
+  const fileName = coverRel?.attributes?.fileName
+  if (!fileName) return ''
+  if (size === 'original') {
+    return `https://uploads.mangadex.org/covers/${manga.id}/${fileName}`
+  }
+  return `https://uploads.mangadex.org/covers/${manga.id}/${fileName}.${size}.jpg`
 }
 
 // Extract author from MangaDex manga object
 export function getMangaAuthor(manga: MangaDexManga): string {
-  const authorRel = manga.relationships.find((r) => r.type === 'author')
+  const authorRel = manga.relationships?.find((r) => r.type === 'author')
   return authorRel?.attributes?.name || 'Desconhecido'
 }
 
-// Get localized title (prefer pt, then en, then first available)
+// Get localized title (prefer pt-br, pt, en, romaji, then first available)
 export function getMangaTitle(manga: MangaDexManga, lang = 'pt-br'): string {
-  const titles = manga.attributes.title
+  const titles = manga.attributes?.title || {}
   return (
     titles[lang] ||
     titles['pt'] ||
     titles['en'] ||
+    titles['ja-ro'] ||
+    titles['ko-ro'] ||
+    titles['zh-ro'] ||
     Object.values(titles)[0] ||
     'Sem título'
   )
@@ -51,7 +58,7 @@ export function getMangaTitle(manga: MangaDexManga, lang = 'pt-br'): string {
 
 // Get localized description
 export function getMangaDescription(manga: MangaDexManga, lang = 'pt-br'): string {
-  const descs = manga.attributes.description
+  const descs = manga.attributes?.description || {}
   return descs[lang] || descs['pt'] || descs['en'] || Object.values(descs)[0] || ''
 }
 

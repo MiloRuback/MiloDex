@@ -27,9 +27,48 @@ import { parseDOCX } from '../parsers/docx'
 
 const MANGADEX_API = 'https://api.mangadex.org'
 const MANGADEX_FEED_LIMIT = 500
+const MANGADEX_HEADERS = {
+  'User-Agent': `MiloDex/${app.getVersion() || '1.0.1'} (https://github.com/MiloRuback/MiloDex)`
+}
 
 function shouldFilterLanguage(lang?: string): boolean {
   return Boolean(lang && lang !== 'all')
+}
+
+function buildMangaDexUrl(endpoint: string, params: Record<string, any> = {}): string {
+  const searchParams = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== undefined && item !== null && item !== '') {
+          searchParams.append(key, String(item))
+        }
+      }
+    } else {
+      searchParams.append(key, String(value))
+    }
+  }
+  const qs = searchParams.toString()
+  return qs ? `${MANGADEX_API}${endpoint}?${qs}` : `${MANGADEX_API}${endpoint}`
+}
+
+async function mangadexGet<T = any>(endpoint: string, params: Record<string, any> = {}, timeout = 15000): Promise<T> {
+  const url = buildMangaDexUrl(endpoint, params)
+  const response = await axios.get<T>(url, {
+    timeout,
+    headers: MANGADEX_HEADERS
+  })
+  return response.data
+}
+
+function formatAxiosError(err: any, fallback: string): string {
+  const detail =
+    err?.response?.data?.errors?.[0]?.detail ||
+    err?.response?.data?.errors?.[0]?.title
+  if (detail) return `${fallback}: ${detail}`
+  if (err?.response?.status) return `${fallback} (HTTP ${err.response.status})`
+  return err?.message || fallback
 }
 
 function buildMangaDexPageUrls(baseUrl: string, hash: string, filenames: string[], quality: 'data' | 'data-saver'): string[] {
@@ -38,7 +77,9 @@ function buildMangaDexPageUrls(baseUrl: string, hash: string, filenames: string[
 
 function assertMangaDexImageUrl(imageUrl: string): void {
   const parsed = new URL(imageUrl)
-  const isMangaDexHome = parsed.protocol === 'https:' && parsed.hostname.endsWith('.mangadex.network')
+  const isMangaDexHome =
+    parsed.protocol === 'https:' &&
+    (parsed.hostname === 'mangadex.network' || parsed.hostname.endsWith('.mangadex.network'))
   const isMangaDexUploads = parsed.protocol === 'https:' && parsed.hostname === 'uploads.mangadex.org'
   if (!isMangaDexHome && !isMangaDexUploads) {
     throw new Error('URL de imagem fora do MangaDex bloqueada por seguranca.')
@@ -158,7 +199,14 @@ export function registerAllHandlers(): void {
     const filePath = result.filePaths[0]
     const buffer = fs.readFileSync(filePath)
     const ext = path.extname(filePath).toLowerCase().replace('.', '')
-    const mime = ext === 'png' ? 'image/png' : ext === 'gif' ? 'image/gif' : 'image/jpeg'
+    const mime =
+      ext === 'png'
+        ? 'image/png'
+        : ext === 'gif'
+          ? 'image/gif'
+          : ext === 'webp'
+            ? 'image/webp'
+            : 'image/jpeg'
     return `data:${mime};base64,${buffer.toString('base64')}`
   })
 
@@ -178,16 +226,24 @@ export function registerAllHandlers(): void {
       }
     ) => {
       try {
+        const trimmedQuery = (query || '').trim()
         const params: Record<string, any> = {
-          title: query,
           limit: filters.limit || 24,
           offset: filters.offset || 0,
           'includes[]': ['cover_art', 'author'],
-          'contentRating[]': ['safe', 'suggestive', 'erotica'],
-          'order[relevance]': 'desc'
+          'contentRating[]': ['safe', 'suggestive', 'erotica']
+        }
+        if (trimmedQuery) {
+          params.title = trimmedQuery
+          params['order[relevance]'] = 'desc'
+        } else {
+          params['order[followedCount]'] = 'desc'
         }
         if (filters.status && filters.status.length > 0) {
           params['status[]'] = filters.status
+        }
+        if (filters.genres && filters.genres.length > 0) {
+          params['includedTags[]'] = filters.genres
         }
         if (filters.demographic && filters.demographic.length > 0) {
           params['publicationDemographic[]'] = filters.demographic
@@ -195,23 +251,21 @@ export function registerAllHandlers(): void {
         if (shouldFilterLanguage(filters.language)) {
           params['availableTranslatedLanguage[]'] = [filters.language]
         }
-        const response = await axios.get(`${MANGADEX_API}/manga`, { params, timeout: 10000 })
-        return response.data
+        return await mangadexGet('/manga', params)
       } catch (err: any) {
-        throw new Error(err.message || 'Erro ao buscar no MangaDex')
+        throw new Error(formatAxiosError(err, 'Erro ao buscar no MangaDex'))
       }
     }
   )
 
   ipcMain.handle('mangadex:getManga', async (_e, id: string) => {
     try {
-      const response = await axios.get(`${MANGADEX_API}/manga/${id}`, {
-        params: { 'includes[]': ['cover_art', 'author', 'artist'] },
-        timeout: 10000
+      const data = await mangadexGet(`/manga/${id}`, {
+        'includes[]': ['cover_art', 'author', 'artist']
       })
-      return response.data.data
+      return data.data
     } catch (err: any) {
-      throw new Error(err.message || 'Erro ao buscar mangá')
+      throw new Error(formatAxiosError(err, 'Erro ao buscar mangá'))
     }
   })
 
@@ -239,23 +293,16 @@ export function registerAllHandlers(): void {
           params['translatedLanguage[]'] = [lang]
         }
 
-        const response = await axios.get(`${MANGADEX_API}/manga/${mangaId}/feed`, {
-          params,
-          timeout: 10000
-        })
-        return response.data
+        return await mangadexGet(`/manga/${mangaId}/feed`, params)
       } catch (err: any) {
-        throw new Error(err.message || 'Erro ao buscar capítulos')
+        throw new Error(formatAxiosError(err, 'Erro ao buscar capítulos'))
       }
     }
   )
 
   ipcMain.handle('mangadex:getChapterImages', async (_e, chapterId: string) => {
     try {
-      const response = await axios.get(`${MANGADEX_API}/at-home/server/${chapterId}`, {
-        timeout: 10000
-      })
-      const { baseUrl, chapter } = response.data
+      const { baseUrl, chapter } = await mangadexGet(`/at-home/server/${chapterId}`)
       const data = Array.isArray(chapter?.data) ? chapter.data : []
       const saver = Array.isArray(chapter?.dataSaver) ? chapter.dataSaver : []
       if (!baseUrl || !chapter?.hash || (data.length === 0 && saver.length === 0)) {
@@ -265,7 +312,7 @@ export function registerAllHandlers(): void {
       const dataSaver = buildMangaDexPageUrls(baseUrl, chapter.hash, saver, 'data-saver')
       return { pages, dataSaver }
     } catch (err: any) {
-      throw new Error(err.message || 'Erro ao buscar imagens do capítulo')
+      throw new Error(formatAxiosError(err, 'Erro ao buscar imagens do capítulo'))
     }
   })
 
@@ -276,13 +323,14 @@ export function registerAllHandlers(): void {
         responseType: 'arraybuffer',
         timeout: 30000,
         headers: {
+          ...MANGADEX_HEADERS,
           Referer: 'https://mangadex.org/'
         }
       })
       const contentType = imageRes.headers['content-type'] || 'image/jpeg'
       return `data:${contentType};base64,${Buffer.from(imageRes.data).toString('base64')}`
     } catch (err: any) {
-      throw new Error(err.message || 'Erro ao recuperar imagem do MangaDex')
+      throw new Error(formatAxiosError(err, 'Erro ao recuperar imagem do MangaDex'))
     }
   })
 
@@ -290,19 +338,15 @@ export function registerAllHandlers(): void {
     'mangadex:getTrending',
     async () => {
       try {
-        const response = await axios.get(`${MANGADEX_API}/manga`, {
-          params: {
-            limit: 12,
-            'includes[]': ['cover_art'],
-            'order[followedCount]': 'desc',
-            'contentRating[]': ['safe', 'suggestive'],
-            'hasAvailableChapters': true
-          },
-          timeout: 10000
+        return await mangadexGet('/manga', {
+          limit: 12,
+          'includes[]': ['cover_art'],
+          'order[followedCount]': 'desc',
+          'contentRating[]': ['safe', 'suggestive'],
+          hasAvailableChapters: true
         })
-        return response.data
       } catch (err: any) {
-        throw new Error(err.message || 'Erro ao buscar destaques')
+        throw new Error(formatAxiosError(err, 'Erro ao buscar destaques'))
       }
     }
   )
@@ -313,13 +357,15 @@ export function registerAllHandlers(): void {
     async (_e, chapterId: string, mangaTitle: string, chapterNumber: string) => {
       try {
         // Get image URLs
-        const serverRes = await axios.get(`${MANGADEX_API}/at-home/server/${chapterId}`, {
-          timeout: 10000
-        })
-        const { baseUrl, chapter } = serverRes.data
-        const imageUrls = chapter.data.map(
-          (f: string) => `${baseUrl}/data/${chapter.hash}/${f}`
-        )
+        const { baseUrl, chapter } = await mangadexGet(`/at-home/server/${chapterId}`)
+        const data = Array.isArray(chapter?.data) ? chapter.data : []
+        const saver = Array.isArray(chapter?.dataSaver) ? chapter.dataSaver : []
+        const quality = data.length > 0 ? 'data' : 'data-saver'
+        const files = data.length > 0 ? data : saver
+        if (!baseUrl || !chapter?.hash || files.length === 0) {
+          throw new Error('Este capitulo nao possui paginas hospedadas no MangaDex.')
+        }
+        const imageUrls = buildMangaDexPageUrls(baseUrl, chapter.hash, files, quality)
 
         // Download all images
         const zip = new JSZip()
@@ -327,7 +373,11 @@ export function registerAllHandlers(): void {
         for (let i = 0; i < imageUrls.length; i++) {
           const imgRes = await axios.get(imageUrls[i], {
             responseType: 'arraybuffer',
-            timeout: 30000
+            timeout: 30000,
+            headers: {
+              ...MANGADEX_HEADERS,
+              Referer: 'https://mangadex.org/'
+            }
           })
           const ext = path.extname(imageUrls[i]).split('?')[0] || '.jpg'
           folder.file(`page_${String(i + 1).padStart(3, '0')}${ext}`, imgRes.data)
@@ -344,7 +394,7 @@ export function registerAllHandlers(): void {
 
         return { success: true, path: outputPath }
       } catch (err: any) {
-        return { success: false, error: err.message }
+        return { success: false, error: formatAxiosError(err, 'Erro ao baixar capítulo') }
       }
     }
   )
